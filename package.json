@@ -1,0 +1,26 @@
+{
+  "name": "nullprompt",
+  "version": "1.0.0",
+  "description": "Aris — The Digital Prompt Assistant. A terminal tool that turns rough ideas into production-grade prompts for AI coding assistants.",
+  "type": "module",
+  "main": "main.js",
+  "bin": {
+    "nullprompt": "main.js"
+  },
+  "scripts": {
+    "start": "node main.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "prompt-engineering",
+    "cli",
+    "terminal",
+    "openai-compatible",
+    "termux"
+  ],
+  "author": "NullKat Development",
+  "license": "MIT",
+  "dependencies": {}
+}

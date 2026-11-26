@@ -1,0 +1,9 @@
+{
+  "provider": "freetoken",
+  "apiKey": "sk-tf-ovtkj2ilol8h9m7vbuuquitdp40hcxtd",
+  "baseUrl": "https://freetoken.website/v1",
+  "model": "claude-5-fable",
+  "apiType": "openai",
+  "assistantName": "Aris",
+  "userName": ""
+}
