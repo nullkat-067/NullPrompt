@@ -30,7 +30,7 @@ Buat konten contoh yang realistis (nama: "Raka", role: "Frontend Developer") aga
 1. **Navbar (Sticky):** Logo di kiri (nama "Raka" dengan warna aksen). Menu di kanan: Beranda, Tentang, Keahlian, Proyek, Kontak. Di mobile, ubah menjadi ikon hamburger yang membuka menu dropdown.
 2. **Hero Section:** Judul besar "Halo, saya Raka 👋", sub-judul "Frontend Developer yang fokus pada antarmuka bersih dan pengalaman pengguna yang baik", tombol CTA "Lihat Proyek" (aksen) dan "Hubungi Saya" (outline).
 3. **Tentang (About):** Paragraf singkat tentang diri sendiri. Bisa disertai beberapa kartu kecil berisi statistik (misal: 5+ Tahun Pengalaman, 20+ Proyek Selesai).
-4. **Keahlian (Skills):** Daftar teknologi yang dikuasai dalam bentuk kartu atau badge (misal: HTML, CSS, JavaScript, React, Node.js, Git).
+4. **Keahlian (Skills):** Daftar teknologi yang dikuasai dalam bentuk kartu atau badge (misal: HTML, CSS, JavaScript, React, Node.js, Git, PHP, Java).
 5. **Proyek (Projects):** Grid kartu proyek (2 atau 3 kolom di desktop, 1 kolom di mobile). Setiap kartu berisi judul proyek, deskripsi singkat, dan link ke repositori/live demo. Buat 3-4 contoh proyek (misal: "Task Manager App", "Landing Page", "Weather Dashboard").
 6. **Kontak (Contact):** Informasi kontak (email, GitHub, LinkedIn) dan tombol "Kirim Email".
 7. **Footer:** Copyright sederhana.

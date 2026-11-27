@@ -12,6 +12,7 @@ import {
   isValidBaseUrl,
   loadConfig,
   maskKey,
+  migratedLegacy,
   redact,
   saveConfig,
 } from './lib/ai.js';
@@ -36,6 +37,7 @@ import {
 import {
   c,
   columns,
+  copyToClipboard,
   createInput,
   createStreamPrinter,
   eraseUp,
@@ -144,9 +146,9 @@ function statusLine() {
 /* First-run setup                                                     */
 /* ------------------------------------------------------------------ */
 
-async function setupWizard(existing = null) {
+async function setupWizard(existing = null, { fresh = false } = {}) {
   const cur = existing ?? {};
-  out.write(`${c.bold('Setup')} ${c.gray('· saved to config/config.json, which Git ignores')}\n`);
+  out.write(`${c.bold(fresh ? 'New provider' : 'Setup')} ${c.gray('· saved to .env, which Git ignores')}\n`);
   out.write(`${c.gray(`Known providers: ${Object.keys(PROVIDER_PRESETS).join(', ')} — or any OpenAI-compatible endpoint.`)}\n\n`);
 
   const ask = async (label, { def = '', hidden = false, required = false, validate } = {}) => {
@@ -170,7 +172,7 @@ async function setupWizard(existing = null) {
     }
   };
 
-  const provider = await ask('Provider name', { def: cur.provider || 'openai', required: true });
+  const provider = await ask('Provider name', { def: fresh ? '' : cur.provider || 'openai', required: true });
   let apiKey = await ask('API key (hidden; empty is fine for local servers)', { def: cur.apiKey || '', hidden: true });
   const presetUrl = PROVIDER_PRESETS[provider.toLowerCase()];
   const baseUrl = await ask('Base URL', {
@@ -222,7 +224,7 @@ const CONFIG_KEYS = {
 
 function showConfig() {
   const row = (k, v) => out.write(`  ${c.gray(k.padEnd(11))} ${v}\n`);
-  out.write(`${c.bold('Configuration')} ${c.gray('· config/config.json')}\n`);
+  out.write(`${c.bold('Configuration')} ${c.gray('· .env')}\n`);
   row('provider', config.provider || '—');
   row('base URL', config.baseUrl || '—');
   row('model', config.model || '—');
@@ -317,6 +319,33 @@ async function cmdConfig(args) {
   }
 
   return usage('/config [setup | test | set <key> <value>]');
+}
+
+/* ------------------------------------------------------------------ */
+/* /delete-provider                                                    */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Removes the current provider settings (provider, API key, base URL, model, format and tuning
+ * options) and asks for a new set right away. The old settings are replaced only once the new
+ * ones are complete, so cancelling halfway leaves everything as it was.
+ */
+async function cmdDeleteProvider() {
+  out.write(`${c.bold('Replace provider')} ${c.gray('· the current provider settings are deleted once the new ones are saved')}\n`);
+  out.write(`${c.gray('Press Ctrl+C at any question to cancel and keep the current settings.')}\n\n`);
+  let next;
+  try {
+    // Only the names carry over; everything about the old provider is left behind.
+    next = await setupWizard({ assistantName: config?.assistantName, userName: config?.userName }, { fresh: true });
+  } catch (err) {
+    if (err instanceof SetupCancelled) return info('Cancelled. The current provider settings were not changed.');
+    throw err;
+  }
+  saveConfig(next);
+  config = next;
+  ok('Old provider removed. New provider saved to .env.');
+  statusLine();
+  return info('Run /config test to check the connection.');
 }
 
 /* ------------------------------------------------------------------ */
@@ -430,6 +459,7 @@ async function cmdPrompt(args, { answered = false, ideaOverride = null } = {}) {
   const idea = ideaOverride ?? args.trim();
   if (!idea) {
     usage('/prompt <idea>', '/prompt A developer portfolio site with an interactive terminal and a red/black cyberpunk look');
+    info('Long idea? Press Ctrl+N to write it over several lines, then Ctrl+K to send.');
     return false;
   }
 
@@ -465,7 +495,7 @@ async function cmdPrompt(args, { answered = false, ideaOverride = null } = {}) {
   history.push({ role: 'assistant', content: `Saved the prompt as project/${saved.name}.` });
   trimHistory();
   describeSaved(saved, 'Saved');
-  info(`Adjust it with /refine ${saved.name} <change>`);
+  info(`Next: /copy ${saved.name} · /refine ${saved.name} <change>`);
   return true;
 }
 
@@ -534,6 +564,39 @@ function cmdShow(args) {
   return undefined;
 }
 
+async function cmdCopy(args) {
+  const { first } = splitFirstArg(args);
+  if (!first) return usage('/copy <filename.md>', `/copy ${listProjects()[0]?.name ?? 'developer-portfolio.md'}`);
+  let file;
+  try {
+    file = readProject(first);
+  } catch (err) {
+    return fail(err.message);
+  }
+  const sp = spinner('Copying');
+  let result;
+  try {
+    result = await copyToClipboard(file.content);
+  } finally {
+    sp.stop();
+  }
+  const lines = file.content.trimEnd().split('\n').length;
+  const detail = `${lines} lines · ${file.content.length.toLocaleString('en-US')} chars`;
+  if (result.ok) {
+    ok(`Copied ${c.bold(file.name)} to the clipboard`);
+    return info(`  ${detail} · via ${result.tool}`);
+  }
+  if (result.unconfirmed) {
+    warn(`No clipboard tool found. I sent ${c.bold(file.name)} through your terminal's clipboard sequence, but I can't confirm it worked.`);
+  } else {
+    fail('No clipboard tool is available, so nothing was copied.');
+  }
+  info('  Termux: pkg install termux-api, and install the Termux:API app from F-Droid');
+  info('  Linux: install xclip, xsel or wl-clipboard');
+  info('  Any other: set NULLPROMPT_COPY_CMD to a command that reads text from stdin');
+  return info(`  Or print it with /show ${file.name} and select the text.`);
+}
+
 function pad2(n) {
   return String(n).padStart(2, '0');
 }
@@ -562,8 +625,10 @@ function cmdHelp() {
     ['/prompt <idea>', 'Write a complete prompt and save it to project/'],
     ['/refine <file.md> <edit>', 'Edit a saved prompt, keeping everything else'],
     ['/show <file.md>', 'Print a saved prompt'],
+    ['/copy <file.md>', 'Copy a saved prompt to the clipboard'],
     ['/history', 'List saved prompts'],
     ['/config', 'View settings (setup · test · set <key> <value>)'],
+    ['/delete-provider', 'Delete the current provider and enter a new one'],
     ['/clear', 'Forget the current conversation'],
     ['/help', 'Show this help'],
     ['/exit', 'Quit (Ctrl+D works too)'],
@@ -574,6 +639,9 @@ function cmdHelp() {
     if (wide) out.write(`  ${c.red(cmd.padEnd(26))} ${desc}\n`);
     else out.write(`  ${c.red(cmd)}\n    ${c.gray(desc)}\n`);
   }
+  out.write(`\n${c.bold('Multi-line input')}\n`);
+  out.write(`  ${c.red('Ctrl+N')}  start: every Enter adds a new line instead of sending\n`);
+  out.write(`  ${c.red('Ctrl+K')}  send everything as a /prompt (Ctrl+C cancels)\n`);
   out.write(`\n${c.gray(`Anything else is sent to ${assistantName()} as a normal message.`)}\n`);
   out.write(`${c.gray('Example: /prompt A habit tracker CLI in Python with streaks and a weekly report')}\n`);
 }
@@ -598,10 +666,15 @@ async function handleLine(line) {
         return cmdRefine(cmd.args);
       case 'show':
         return cmdShow(cmd.args);
+      case 'copy':
+        return cmdCopy(cmd.args);
       case 'history':
         return cmdHistory();
       case 'config':
         return cmdConfig(cmd.args);
+      case 'delete-provider':
+      case 'delete_provider':
+        return cmdDeleteProvider();
       case 'help':
       case '?':
         return cmdHelp();
@@ -679,6 +752,7 @@ async function main() {
     input.discardTyped();
   }
   starting = false;
+  if (migratedLegacy) info('Settings moved from config/config.json to .env (the old file was removed).\n');
 
   if (loadError) {
     fail(loadError.message);
